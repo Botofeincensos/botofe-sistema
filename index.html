@@ -1597,7 +1597,20 @@ async function carregar(primeira){
  if(primeira&&!rows.some(r=>r.colecao==='P'||r.colecao==='F')){
   if(perfil.papel!=='gestao'){lgMsg('O sistema ainda não foi iniciado. Peça para a Gestão entrar primeiro.');return false}
   agendar(true);return true}   /* primeira vez: mantém o catálogo inicial e grava */
- aplicar(rows,primeira);return true}
+ aplicar(rows,primeira);if(perfil.papel==='gestao')migCat();return true}
+/* catálogo do site (01/12/2026): ervas in natura e avulsos; roda uma única vez por banco, preço de atacado = varejo até o Gabriel ajustar */
+const CATN=[
+ {k:'erva',n:'Erva in natura',v:[['Alecrim',15],['Alecrim do Campo',15],['Alfazema',15],['Anis Estrelado',15],['Artemísia',15],['Calêndula',15],['Camomila',15],['Capim Santo',15],['Chá Verde',15],['Hibisco',15],['Palo Santo',15],['Sálvia',15],['Sálvia e Palo Santo',15]]},
+ {k:'cris',n:'Cristais',v:[['Vassoura de Bruxa',21]]},
+ {k:'acess',n:'Acessórios',v:[['Infusor de aço inox',20.9],['Incensário e porta-velas Pentagrama',0]]},
+ {k:'taro',n:'Baralho de tarô',v:[['Tarot of the Abyss',119.8]]}];
+function migCat(){const c=cfg();if(c.cat1201)return false;
+ CATN.forEach(f=>{let F=FAM.find(x=>x.k===f.k);if(!F){F={k:f.k,n:f.n,mod:[{n:'Unidade',v:f.v[0][1],a:f.v[0][1]}],vars:[]};FAM.push(F)}
+  f.v.forEach(x=>{if(P.some(p=>p.f===f.k&&p.v===x[0]))return;if(F.vars.indexOf(x[0])<0)F.vars.push(x[0]);
+   const id=P.reduce((m,p)=>Math.max(m,p.id),0)+1;P.push({id:id,f:f.k,fn:F.n,v:x[0],m:'Unidade',ml:false,pr:{Varejo:x[1],Atacado:x[1],Consignação:x[1],Distribuidor:x[1]},q:0,min:0,res:0,w:0})})});
+ c.cat1201=1;
+ {const fi=x=>FAM.findIndex(z=>z.k===x.f),mi=x=>{const f=FAM[fi(x)];return f?f.mod.findIndex(y=>y.n===x.m):0};P.sort((a,b)=>fi(a)-fi(b)||mi(a)-mi(b)||a.id-b.id)}
+ agendar();render();return true}
 function estado(t){const e=$('#sv');if(e){e.textContent=t;e.className='sv '+(t.indexOf('⚠')===0?'er':'')}}
 function agendar(logo){if(!perfil)return;clearTimeout(saveT);estado('● Salvando…');saveT=setTimeout(gravar,logo?0:700)}
 async function gravar(){
@@ -1764,7 +1777,7 @@ function nfTxt(d){const k=nfCalc(d),E=NFE_EM,L=[],a=(...x)=>L.push(x.map(nx).joi
  return 'NOTAFISCAL|1|\n'+L.join('\n')+'\n'}   /* o NFeMail só aceita com esta linha de cabeçalho (sem ela: 400 The request is invalid) */
 function nfConf(){const d=nfd;if(!d)return;const o=ord(d.id),k=nfCalc(d),er=nfErr(d);
  const f=(key,lb,w,ph)=>'<div'+(w?' style="flex:'+w+'"':'')+'><label>'+lb+'</label><input value="'+esc(d[key])+'" placeholder="'+esc(ph||'')+'" onchange="nfF(\''+key+'\',this.value)"></div>';
- open('<h2>Gerar nota fiscal · Pedido #'+d.id+'</h2><p class="mu sm">Confira tudo: a nota é emitida de verdade na SEFAZ (ambiente de produção). Brinde não entra na nota. <span class="bd s0" title="Se não aparecer Layout SEBRAE, a página está em cache: recarregue">Layout SEBRAE · versão 24/11-a</span></p>'+
+ open('<h2>Gerar nota fiscal · Pedido #'+d.id+'</h2><p class="mu sm">Confira tudo: a nota é emitida de verdade na SEFAZ (ambiente de produção). Brinde não entra na nota. <span class="bd s0" title="Se não aparecer Layout SEBRAE, a página está em cache: recarregue">Layout SEBRAE · versão 01/12-a</span></p>'+
  '<div class="sec"><h4>Destinatário</h4><div class="fg">'+f('nome','Nome')+f('doc','CPF / CNPJ')+(k.cnpj?f('ie','Inscrição estadual (vazio = não contribuinte; "ISENTO" se for isento)'):'')+f('mail','E-mail (opcional)')+f('fone','Telefone (opcional)')+
  f('cep','CEP')+f('lgr','Logradouro')+f('nro','Número')+f('cpl','Complemento (opcional)')+f('bairro','Bairro')+f('mun','Município')+f('uf','UF')+'<div><label>Código IBGE</label><input value="'+esc(d.ibge)+'" readonly placeholder="busca pelo CEP"></div></div>'+
  '<p class="mu sm">'+(k.cnpj&&k.ie?'Contribuinte de ICMS':'Consumidor final')+' · '+(d.uf==='DF'?'Venda dentro do DF':'Venda para outro estado')+' · CFOP '+k.cfop+' · Natureza: Venda de produção do estabelecimento</p></div>'+
